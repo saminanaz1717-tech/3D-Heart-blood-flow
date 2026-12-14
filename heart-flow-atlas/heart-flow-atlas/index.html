@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heart Flow Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Schibsted+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow-top">Interactive anatomy atlas</p>
+    <h1>Heart Flow Atlas</h1>
+    <p class="sub">See where the heart sits in the body, then click it to open the full 3D model and follow the blood through every chamber and valve.</p>
+    <ol class="path" aria-label="How to use this page"><li><b>1</b>Look at the whole body</li><span class="arr" aria-hidden="true">&rarr;</span><li><b>2</b>Click the beating heart</li><span class="arr" aria-hidden="true">&rarr;</span><li><b>3</b>Follow the blood</li></ol>
+    <p class="note">For study only. This is a simplified teaching model, not for diagnosis or treatment.</p>
+  </header>
+
+  <div class="app">
+    <section class="stage" id="stage" tabindex="0" aria-label="Interactive 3D model. It starts as a whole body with a beating heart. Activate the heart to open the detailed heart model. Use the left and right arrow keys to move between steps. Press Escape to return to the whole body.">
+      <canvas id="gl"></canvas>
+      <div class="labels" id="labels" aria-hidden="true"></div>
+      <button class="heartbtn" id="heartBtn" type="button" aria-label="Open the heart to see the detailed model"></button>
+      <div class="cta" id="cta">Click the beating heart to open it</div>
+      <div class="legend" aria-label="Colour key">
+        <span><i class="b"></i><span class="lg-l">Oxygen-poor blood</span><span class="lg-s">Poor O&#8322;</span></span>
+        <span><i class="r"></i><span class="lg-l">Oxygen-rich blood</span><span class="lg-s">Rich O&#8322;</span></span>
+        <span><i class="g"></i>Valve</span>
+        <span id="condLegend" hidden><i class="w"></i><b id="condLegendText"></b><button class="btn mini" id="condReset" type="button">Back to normal</button></span>
+      </div>
+      <div class="views">
+        <button class="btn" id="vFront" type="button">Front</button>
+        <button class="btn" id="vBack" type="button">Back</button>
+        <button class="btn" id="vReset" type="button">Reset</button>
+        <button class="btn" id="vFull" type="button">Zoom to chest</button>
+        <button class="btn" id="vBody" type="button" hidden>Whole body</button>
+      </div>
+      <div class="hint">Patient's right is on your left</div>
+      <div class="monitor" aria-label="Live ECG monitor">
+        <div class="mh"><span>ECG lead <span id="ecgLead">II</span> &middot; <b id="ecgWave">rest</b></span><span><span class="bpmv" id="ecgBpm">72</span> bpm</span></div>
+        <canvas id="ecg"></canvas>
+      </div>
+      <div class="nogl" id="nogl" hidden>This device could not start 3D graphics. Try a recent version of Chrome, Edge, Safari or Firefox with hardware acceleration on.</div>
+    </section>
+
+    <aside class="panel">
+      <div class="tabs" role="tablist" aria-label="Study sections">
+        <button class="tab" role="tab" id="tab-learn" aria-controls="pane-learn" aria-selected="true" type="button" data-tab="learn">Learn</button>
+        <button class="tab" role="tab" id="tab-cycle" aria-controls="pane-cycle" aria-selected="false" type="button" data-tab="cycle">Cycle</button>
+        <button class="tab" role="tab" id="tab-cond" aria-controls="pane-cond" aria-selected="false" type="button" data-tab="cond">Conditions</button>
+        <button class="tab" role="tab" id="tab-quiz" aria-controls="pane-quiz" aria-selected="false" type="button" data-tab="quiz">Quiz</button>
+      </div>
+
+      <div class="tabpanel" role="tabpanel" id="pane-learn" aria-labelledby="tab-learn">
+        <div class="card" id="detail" aria-live="polite">
+          <p class="eyebrow" id="dEyebrow">Overview</p>
+          <h3 id="dTitle"></h3>
+          <p id="dText"></p>
+          <p class="clin"><b id="dClinLabel">Clinical link.</b> <span id="dClin"></span></p>
+        </div>
+        <div class="card">
+          <h2>Follow the blood</h2>
+          <div class="row">
+            <button class="btn" id="bAll" type="button">Show whole loop</button>
+            <button class="btn primary" id="bTour" type="button">Play guided tour</button>
+          </div>
+          <ol class="steps" id="steps"></ol>
+          <p class="muted">Tip: click the model, then press the left and right arrow keys to move between steps.</p>
+        </div>
+        <div class="card">
+          <h2>View options</h2>
+          <div class="toggles">
+            <label><input type="checkbox" id="tLabels" checked> Labels</label>
+            <label><input type="checkbox" id="tAll"> All labels</label>
+            <label><input type="checkbox" id="tValves" checked> Valve labels</label>
+            <label><input type="checkbox" id="tCoro" checked> Coronary arteries</label>
+            <label><input type="checkbox" id="tRotate"> Auto-rotate</label>
+          </div>
+          <p class="muted">Orientation: the patient's right is on your left. Labels show the main structures. Turn on All labels to see every name.</p>
+        </div>
+        <div class="card" id="about">
+          <h2>Limitations and sources</h2>
+          <p class="muted" style="margin-top:0">For study only. This is a simplified teaching model. It is not for diagnosis, treatment or surgical planning.</p>
+          <ul class="lim">
+            <li>Chamber positions are schematic. The left atrium is drawn behind the heart so the pulmonary veins are visible. Septa are not drawn, so defects appear as amber channels with a ring.</li>
+            <li>Chamber motion is exaggerated for visibility. Volumes and ejection fraction are not to scale.</li>
+            <li>Valves are simple flaps. Chordae tendineae, papillary muscles and the annulus are not shown.</li>
+            <li>The coronary arteries show the main trunks only. Branches, dominance and the cardiac veins are not shown.</li>
+            <li>The whole-body view is a flat anatomy illustration shown in 3D space at about true scale, with the heart and blood dots added. The drawn organs are a general adult man and are not to the exact proportions of any patient. The picture was supplied by the project owner: check its licence and add a credit line before you share the page. The detailed heart opens larger than life so the chambers are readable.</li>
+            <li>Blood particles show the direction and timing of flow. This is not a flow simulation and the speeds are not real velocities.</li>
+            <li>Each condition shows one typical example. Real patients vary.</li>
+            <li>The timing of systole and diastole follows typical values and shortens with heart rate. ECG traces are typical teaching patterns, not recordings.</li>
+          </ul>
+          <p class="muted">The teaching content is written to agree with standard textbooks such as Guyton and Hall's Textbook of Medical Physiology and Braunwald's Heart Disease.</p>
+          <p class="status"><b>Clinical review:</b> pending. A cardiologist has not yet reviewed this model.</p>
+        </div>
+      </div>
+
+      <div class="tabpanel" role="tabpanel" id="pane-cycle" aria-labelledby="tab-cycle" hidden>
+        <div class="card">
+          <h2>Cardiac cycle</h2>
+          <div class="bar" role="img" aria-label="Timeline of the cardiac cycle">
+            <div class="seg-vs" id="segVs">Systole</div><div class="seg-d" id="segD">Diastole</div><div class="seg-a" id="segA">Atria</div>
+            <span class="needle" id="needle"></span>
+          </div>
+          <p class="phase" id="phaseText"></p>
+          <div class="sounds"><span class="snd" id="s1">S1 lub: AV valves close</span><span class="snd" id="s2">S2 dub: semilunar valves close</span></div>
+          <div class="valves" id="valveRows"></div>
+          <div class="ctl">
+            <label for="bpm">Heart rate</label>
+            <input id="bpm" type="range" min="40" max="140" step="1" value="72">
+            <output id="bpmOut" for="bpm">72 bpm</output>
+          </div>
+          <div class="row"><button class="btn" id="bPause" type="button">Pause</button></div>
+          <dl class="ecgkey">
+            <dt>P</dt><dd>Atria depolarize, then the atria contract.</dd>
+            <dt>QRS</dt><dd>Ventricles depolarize, then ventricular systole begins.</dd>
+            <dt>T</dt><dd>Ventricles repolarize and relax into diastole.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="tabpanel" role="tabpanel" id="pane-cond" aria-labelledby="tab-cond" hidden>
+        <div class="card">
+          <h2>Heart conditions</h2>
+          <div class="conds" id="condBtns"></div>
+          <div id="cInfo" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="tabpanel" role="tabpanel" id="pane-quiz" aria-labelledby="tab-quiz" hidden>
+        <div class="card" id="quiz"></div>
+      </div>
+    </aside>
+  </div>
+</main>
+<!-- three.js r128 is loaded from a CDN. For offline use, download three.min.js into this folder and change this src to "three.min.js". -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
